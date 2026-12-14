@@ -1,0 +1,218 @@
+ 
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Таємниця новорічної скрині</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#29465e,#081321);color:#f5f7fa;font:18px system-ui}
+main{max-width:650px;margin:auto;padding:22px}
+header{display:flex;justify-content:space-between;align-items:center}
+#code{color:#ffda91;font-size:28px;letter-spacing:6px}
+section{margin-top:30px;padding:22px;border:1px solid #ffffff35;border-radius:22px;background:#14283c}
+button{font:inherit;color:white;background:#29465f;border:1px solid #7891a7;border-radius:12px;padding:12px;margin:5px;cursor:pointer}
+button:disabled{opacity:.45}
+.gold{background:#e5c17a;color:#132438}
+input{width:100%;padding:12px;font:inherit;border-radius:8px}
+#board{display:grid;grid-template-columns:repeat(8,1fr);margin:18px auto;max-width:400px}
+#board button{margin:0;padding:0;aspect-ratio:1;border:0;border-radius:0;background:#dbe5ed;color:#111;font-size:clamp(20px,7vw,38px)}
+#board button.dark{background:#8297a9}
+#board button.sel{background:#e5c17a}
+#room{display:grid;grid-template-columns:repeat(3,1fr)}
+#room button{font-size:30px}
+#final{font-size:clamp(64px,20vw,150px);color:#ffda91;text-align:center;letter-spacing:8px}
+#feedback{color:#ffda91;min-height:24px}
+.snow{position:fixed;top:-30px;color:#ffffff70;pointer-events:none;animation:fall linear infinite;z-index:-1}
+@keyframes fall{to{transform:translateY(110vh)}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<span id="progress"></span>
+<b id="code"></b>
+</header>
+<section>
+<h1 id="title"></h1>
+<p id="speech"></p>
+<button onclick="speak(currentAudio)">🔊 Голос Хранителя</button>
+<div id="game"></div>
+<p id="feedback" aria-live="polite"></p>
+<button id="hint" onclick="hint()">Підказка</button>
+</section>
+<button onclick="if(confirm('Почати спочатку?')){stage=-1;save();render()}">Почати спочатку</button>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let stage=-1;
+try{
+stage=Number(localStorage.getItem('questStage')??-1);
+if(!Number.isInteger(stage)||stage< -1||stage>6)stage=-1;
+}catch(e){}
+let audio,currentAudio;
+const scenes=[
+['Гараж чарівника','Едуарде, на допомогу! Розподіли спеціальні автомобілі за їхніми завданнями.','Кран підіймає вантаж, пожежна машина гасить вогонь, швидка перевозить пацієнтів.'],
+['Таємний вантаж','Три автомобілі перевозять по три подарунки. Два подарунки вже доставили. Скільки залишилося?','Помнож три на три та відніми два.'],
+['Новорічний безлад','Юліє, знайди ключ, дзвіночок і сніжинку серед святкових речей.','Шукай ключ, дзвіночок і сніжинку.'],
+['Загадка подарунків','Розташуй три подарунки. Золотий не крайній. Синій ліворуч від золотого. Яке місце займає срібний?','Першим стоїть синій подарунок.'],
+['Зачарована шахівниця','Тимофію, зроби хід білим конем, щоб забрати чорну туру.','Кінь рухається літерою Г.'],
+['Останній мат','Тимофію, білі ходять. Постав мат в один хід.','Перемісти ферзя на g7.']
+];
+function save(){
+try{localStorage.setItem('questStage',stage)}catch(e){}
+}
+function speak(name){
+if(audio)audio.pause();
+audio=new Audio('audio/'+name+'.mp3');
+audio.play().catch(()=>{
+$('feedback').textContent='Аудіозапис ще не додано. Читай репліку на екрані.';
+});
+}
+function next(){
+stage++;save();render();
+}
+function wrong(){
+$('feedback').textContent='Ой! Чари ще тримаються. Спробуй іще!';
+}
+function hint(){
+$('feedback').textContent=scenes[stage][2];
+}
+function button(text,action,host=$('game')){
+let b=document.createElement('button');
+b.textContent=text;b.onclick=action;
+host.appendChild(b);return b;
+}
+function answer(n){
+let i=document.createElement('input');
+i.type='number';i.placeholder='Введи цифру';
+$('game').appendChild(i);
+button('Перевірити',()=>{
+if(i.value.trim()!==''&&Number(i.value)===n)next();
+else wrong();
+});
+}
+function render(){
+if(audio)audio.pause();
+$('game').replaceChildren();
+$('feedback').textContent='';
+$('code').textContent=(stage>=2?'7':'◇')+(stage>=4?'3':'◇')+(stage>=6?'9':'◇');
+$('hint').hidden=stage<0||stage>=6;
+$('progress').textContent=stage<0?'Зимова пригода':stage===6?'Перемога!':'Етап '+(stage+1)+' із 6';
+if(stage===-1){
+$('title').textContent='Таємниця новорічної скрині';
+$('speech').textContent='Вітаю, Едуарде, Юліє та Тимофію! З прийдешнім Новим роком! Вашу скриню з подарунками зачаровано. Знайдіть три секретні цифри, допомагайте одне одному — і подарунки ваші!';
+currentAudio='intro';
+button('Розпочати пригоду',next).className='gold';
+return;
+}
+if(stage===6){
+$('title').textContent='Ви зняли чари!';
+$('speech').textContent='Вітаю, Едуарде, Юліє та Тимофію! Введіть секретний код на замку. Щасливого Нового року!';
+currentAudio='final';
+$('game').innerHTML='<div id="final">739</div><p>Відкрийте скриню з подарунками!</p>';
+return;
+}
+$('title').textContent=scenes[stage][0];
+$('speech').textContent=(stage===2?'Едуарде, перша цифра — сім! ':stage===4?'Юліє, друга цифра — три! ':'')+scenes[stage][1];
+currentAudio='stage'+(stage+1);
+if(stage===0){
+let tasks=[
+['Підняти вантаж','Кран'],
+['Загасити пожежу','Пожежна машина'],
+['Перевезти пацієнта','Швидка допомога']
+];
+let done=0;
+tasks.forEach(([task,correct])=>{
+let d=document.createElement('div');
+d.innerHTML='<p>'+task+'</p>';
+$('game').appendChild(d);
+['Швидка допомога','Кран','Пожежна машина'].forEach(v=>{
+button(v,()=>{
+if(v!==correct){wrong();return;}
+d.querySelectorAll('button').forEach(b=>b.disabled=true);
+done++;
+if(done===3)next();
+else $('feedback').textContent='Правильно!';
+},d);
+});
+});
+}
+if(stage===1)answer(7);
+if(stage===2){
+let found=new Set();
+let room=document.createElement('div');
+room.id='room';$('game').appendChild(room);
+['🎄','🕯️','🔑','🎁','❄️','🧦','⭐','🔔','☕'].forEach(v=>{
+let b=button(v,()=>{
+if(!['🔑','❄️','🔔'].includes(v)){wrong();return;}
+found.add(v);b.disabled=true;
+$('feedback').textContent='Знайдено '+found.size+' із 3';
+if(found.size===3)next();
+},room);
+});
+}
+if(stage===3){
+let order=[];
+let line=document.createElement('p');
+$('game').appendChild(line);
+let buttons=[];
+['Срібний','Золотий','Синій'].forEach(v=>{
+buttons.push(button(v,()=>{
+if(order.includes(v))return;
+order.push(v);
+line.textContent=order.join(' → ');
+if(order.length===3){
+if(order.join()===['Синій','Золотий','Срібний'].join()){
+buttons.forEach(b=>b.disabled=true);
+answer(3);
+}else{order=[];line.textContent='';wrong();}
+}
+}));
+});
+}
+if(stage===4||stage===5){
+let pieces=stage===4?
+{d4:'♘',f5:'♜',a1:'♔',h8:'♚'}:
+{f6:'♔',g6:'♕',h8:'♚'};
+let from=stage===4?'d4':'g6';
+let to=stage===4?'f5':'g7';
+let selected=null;
+let board=document.createElement('div');
+board.id='board';$('game').appendChild(board);
+for(let r=8;r>=1;r--){
+for(let c=0;c<8;c++){
+let sq='abcdefgh'[c]+r;
+let b=button(pieces[sq]||'·',()=>{
+if(sq===from){
+selected=sq;
+board.querySelectorAll('button').forEach(x=>x.classList.remove('sel'));
+b.classList.add('sel');
+}else if(selected===from&&sq===to){
+if(stage===5){
+$('game').replaceChildren();
+$('feedback').textContent='Мат! Тепер визнач кількість клітинок у квадраті 3 × 3.';
+answer(9);
+}else next();
+}else wrong();
+},board);
+b.className=(r+c)%2?'dark':'';
+b.title=sq;
+b.setAttribute('aria-label',sq+' '+(pieces[sq]||'порожньо'));
+}
+}
+}
+}
+for(let i=0;i<40;i++){
+let f=document.createElement('span');
+f.className='snow';f.textContent='❄';
+f.style.left=(i*37%100)+'%';
+f.style.animationDuration=(8+i%10)+'s';
+f.style.animationDelay=(-i%12)+'s';
+document.body.appendChild(f);
+}
+render();
+</script>
+</body>
+</html>
