@@ -107,14 +107,13 @@ h2{margin-top:14px}
 .code b,.number{padding:0 15px;display:inline-block;font:clamp(80px,10vw,135px) Georgia,serif;color:#ffdd89;text-shadow:0 0 20px #ff9a14b5;animation:pop .85s both}
 .code b{border:2px solid #d99647;background:linear-gradient(#5e3514,#1b0904,#622412);border-radius:14px}
 .code b:nth-child(2){animation-delay:.32s}.code b:nth-child(3){animation-delay:.64s}
-#board .piece{transform:perspective(750px) rotateX(-12deg);filter:drop-shadow(0 2px 1px #0006)}
+#board .piece{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #board button{background:linear-gradient(128deg,#fff0c5,#dcb679)}
 #board button.dark{background:linear-gradient(128deg,#8d4526,#4a251b)}
 #board button.chosen{background:#b8891f}
 #board small{font-size:clamp(8px,1.5vw,11px)}
-#board svg{height:95%;width:93%;overflow:visible;position:absolute;left:3.5%;bottom:7%;pointer-events:none}
-#board{margin-top:2px}
-#board .piece{height:100%}
+#board{margin-top:2px;width:min(98%,500px)}
+#board button:has(.piece) small{font-size:clamp(7px,1vw,9px);left:1px;top:0}
 .gift{display:block;margin:0 auto 10px;width:62px;height:45px;background:linear-gradient(90deg,transparent 42%,#f4cb73 43% 57%,transparent 58%),linear-gradient(145deg,#ac2846,#68081a);box-shadow:0 4px 5px #1008,inset 0 9px #ffca5a33;border-radius:2px;position:relative}
 .gift:before,.gift:after{content:'';border:3px solid #f9ca6e;position:absolute;width:20px;height:10px;left:7px;top:-13px;border-radius:50%;transform:rotate(29deg)}
 .gift:after{left:30px;transform:rotate(-29deg)}
@@ -139,7 +138,7 @@ header,.cover header{justify-content:space-between;gap:6px;flex-wrap:nowrap}
 .controls{flex-direction:column}.controls button{font-size:12px;padding:6px 10px}
 .locks{gap:3px}.lock{font-size:11px;width:60px;padding:5px 2px}
 .cover .serif{max-width:100%}
-#board{width:min(95%,410px)}
+#board{width:min(100%,470px)}
 }
 @media(max-width:365px){.lock{width:53px;font-size:10px}.controls button{padding:5px 6px}.cover .name{font-size:37px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -228,7 +227,10 @@ function uiSound(){
  $('mute').textContent=muted?'Увімкнути звук':'Вимкнути звук';
  $('mute').setAttribute('aria-pressed',String(muted))
 }
+let pendingVoice=false;
 function quiet(){
+ pendingVoice=false;
+ $('voiceHint')?.remove();
  if(audio){audio.pause();audio=null}
  if(band)band.gain.setTargetAtTime(1,ctx.currentTime,.25);uiSound()
 }
@@ -238,10 +240,21 @@ function speak(){
  quiet();const a=audio=new Audio('media/v'+stage+'.mp3?voice=2');
  if(band)band.gain.setTargetAtTime(.17,ctx.currentTime,.09);
  a.onended=()=>{if(audio===a)quiet()};
- a.play().catch(()=>{if(audio===a){quiet();$('store').textContent='Натисніть «Голос Хранителя», щоб прослухати звернення.'}});uiSound()
+ a.play().catch(err=>{
+  if(audio!==a)return;
+  quiet();
+  if(err.name==='NotAllowedError'){
+   pendingVoice=true;
+   const hint=document.createElement('small');
+   hint.id='voiceHint';hint.style.display='block';
+   hint.textContent='Торкніться екрана, щоб почути Хранителя.';
+   $('game').prepend(hint)
+  }else $('store').textContent='Не вдалося відтворити голос. Спробуйте ще раз.'
+ });uiSound()
 }
+document.addEventListener('click',()=>{if(pendingVoice&&!muted){unlock();speak()}});
 $('speak').onclick=()=>{muted=false;unlock();storeGame();if(audio)quiet();else speak()};
-$('mute').onclick=()=>{muted=!muted;unlock();quiet();storeGame();if(muted)stopMusic();else if(stage===16)melody()};
+$('mute').onclick=()=>{muted=!muted;unlock();quiet();storeGame();if(muted)stopMusic();else{if(stage===16)melody();if(!cleared)speak()}};
 function celebrate(final){
  if(reduced)return;
  const can=$('fire'),g=can.getContext('2d');can.width=innerWidth;can.height=innerHeight;
@@ -310,7 +323,7 @@ function show(user=false){
   const tip=button('Підказка Хранителя',()=>{$('hint').hidden=!$('hint').hidden;tip.setAttribute('aria-expanded',String(!$('hint').hidden));if(!$('hint').hidden)$('hint').scrollIntoView({block:'nearest'})},$('actions'),'tipbear');tip.setAttribute('aria-expanded','false');
   if(hero===0)engineer();else if(hero===1)room();else chess()
  }
- if(user)speak();
+ speak();
  window.scrollTo(0,0)
 }
 function message(t){$('msg').textContent=t;if(t)$('msg').scrollIntoView({block:'nearest'})}
@@ -373,7 +386,8 @@ function piece(type,id){
  R:'M16 38V25L10 20V7H19V14H25V7H35V14H41V7H50V20L44 25V38Z',
  N:'M11 52Q13 39 26 28L25 23L13 33L5 29L8 22L18 12L19 3L26 9L34 6Q56 14 48 52Z'
  };
- return '<svg viewBox="0 -3 60 69" class="piece" aria-hidden="true"><defs><linearGradient id="m'+id+'">'+fills.map((c,i)=>'<stop offset="'+i*25+'%" stop-color="'+c+'"/>').join('')+'</linearGradient></defs><ellipse cx="30" cy="60" rx="27" ry="5" fill="#32100380"/><g fill="url(#m'+id+')" stroke="'+(dark?'#d4a456':'#71431a')+'" stroke-width="1.4" stroke-linejoin="round">'+
+ const box={K:'3 -2 54 66',Q:'0 -1 60 65',N:'3 1 54 63',R:'3 5 54 59'}[t];
+ return '<svg viewBox="'+box+'" preserveAspectRatio="none" class="piece" aria-hidden="true"><defs><linearGradient id="m'+id+'">'+fills.map((c,i)=>'<stop offset="'+i*25+'%" stop-color="'+c+'"/>').join('')+'</linearGradient></defs><ellipse cx="30" cy="60" rx="26" ry="4" fill="#32100380"/><g fill="url(#m'+id+')" stroke="'+(dark?'#d4a456':'#71431a')+'" stroke-width="1.7" stroke-linejoin="round">'+
  (t!=='N'?'<path d="M20 31H40Q36 43 48 53H12Q24 43 20 31"/>':'')+
  '<path d="'+paths[t]+'"/>'+(t==='N'?'<circle cx="20" cy="16" r="2.2" fill="#341808"/><path d="M34 10Q48 22 42 42M11 25L8 27" stroke="#936324" fill="none"/>':'<rect x="16" y="33" width="28" height="5" rx="2" fill="#d7993c"/>')+
  (t==='Q'?[[6,12],[17,7],[30,4],[44,7],[54,12]].map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3" fill="#f5c866"/>').join(''):'')+
